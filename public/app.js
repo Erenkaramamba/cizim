@@ -4,6 +4,17 @@
   const W = 800, H = 900, STRIP = 60;
   const COLORS = ["#1f1d2b", "#ffffff", "#ff5a36", "#ffb703", "#3fbf5f", "#2f6bff", "#9b5de5", "#ff8fab", "#8d5524", "#9aa0a6"];
 
+  // Sitenin açıldığı klasör: kendi sunucumuzda "/", GitHub Pages'te "/depo-adi/"
+  const BASE = location.pathname.replace(/[^/]*$/, "");
+  // Adres çubuğunda kullanılan sayfa adresi. Dosya çift tıklanıp açıldığında (file://) klasör değil dosyanın kendisi.
+  const PAGE = location.protocol === "file:" ? location.pathname : BASE;
+  // Bazı tarayıcılar file:// sayfalarında adres değiştirmeye izin vermez; o zaman sessizce geç.
+  const go = (method, url) => { try { history[method](null, "", url); } catch (_) { /* yoksay */ } };
+  const OFFLINE = "Sunucuya ulaşılamadı. Bu sürüm sadece arayüz önizlemesi: çizebilirsin ama kaydetme, eşleşme ve galeri için sunucu gerekiyor.";
+  const LOCAL_THEMES = ["uzaylı aşçı", "dans eden ağaç", "süper kahraman kedi", "robot dinozor", "korkak ejderha",
+    "tatildeki hayalet", "uçan balık", "büyücü penguen", "dedektif köpek", "gitar çalan ahtapot", "korsan tavuk"];
+  const localTheme = () => ({ theme: LOCAL_THEMES[Math.floor(Math.random() * LOCAL_THEMES.length)] });
+
   const $ = (id) => document.getElementById(id);
   const views = ["home", "draw", "wait", "reveal", "error"];
 
@@ -32,8 +43,12 @@
   }
 
   async function api(path, body) {
-    const res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
-    const data = await res.json().catch(() => ({}));
+    let res;
+    try {
+      res = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+    } catch (_) { throw new Error(OFFLINE); }
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error(OFFLINE); // JSON gelmediyse arkada sunucu yok (ör. GitHub Pages)
     if (!res.ok) throw new Error(data.error || "Bir şeyler ters gitti.");
     return data;
   }
@@ -248,7 +263,7 @@
 
   // ---------------- Akışlar ----------------
   async function startTop() {
-    const { theme } = await api("/api/theme").catch(() => ({ theme: "serbest çizim" }));
+    const { theme } = await api(BASE + "api/theme").catch(localTheme);
     current = { mode: "top", theme };
     $("draw-role").textContent = "Sol yarı"; $("draw-role").className = "role";
     $("draw-theme").textContent = theme;
@@ -258,7 +273,7 @@
     $("draw-error").textContent = "";
     resetCanvas();
     show("draw");
-    history.replaceState(null, "", "/");
+    go("replaceState", PAGE);
   }
 
   async function startBottom(room) {
@@ -274,7 +289,7 @@
   }
 
   $("btn-reroll").onclick = async () => {
-    const { theme } = await api("/api/theme");
+    const { theme } = await api(BASE + "api/theme").catch(localTheme);
     current.theme = theme; $("draw-theme").textContent = theme;
   };
 
@@ -287,13 +302,13 @@
         // Sol yarının en sağdaki STRIP piksellik dikey şeridi
         const s = document.createElement("canvas"); s.width = STRIP; s.height = H;
         s.getContext("2d").drawImage(canvas, W - STRIP, 0, STRIP, H, 0, 0, STRIP, H);
-        const { id } = await api("/api/rooms", { top: image, strip: s.toDataURL("image/png"), theme: current.theme, player, public: $("chk-public").checked });
+        const { id } = await api(BASE + "api/rooms", { top: image, strip: s.toDataURL("image/png"), theme: current.theme, player, public: $("chk-public").checked });
         rememberRoom(id);
-        history.pushState(null, "", "/?r=" + id);
+        go("pushState", PAGE + "?r=" + id);
         showWait(id, $("chk-public").checked);
       } else {
         const room = await api(`/api/rooms/${current.roomId}/bottom`, { bottom: image, player });
-        history.replaceState(null, "", "/?r=" + room.id);
+        go("replaceState", PAGE + "?r=" + room.id);
         showReveal(room, true);
       }
     } catch (err) {
@@ -304,14 +319,14 @@
   };
 
   function showWait(id, isPublic) {
-    const link = location.origin + "/?r=" + id;
+    const link = location.origin + PAGE + "?r=" + id;
     $("share-link").value = link;
     $("wait-public").textContent = isPublic === false ? "" : "Arkadaşın gelmezse ana sayfadaki “Birinin resmini tamamla” butonuna basan rastgele biri de tamamlayabilir.";
     $("btn-share").hidden = !navigator.share;
     show("wait");
     const poll = async () => {
       try {
-        const room = await api("/api/rooms/" + id);
+        const room = await api(BASE + "api/rooms/" + id);
         if (room.status === "done") return showReveal(room, true);
       } catch (_) { /* geçici hata, tekrar dene */ }
       pollTimer = setTimeout(poll, 3000);
@@ -356,7 +371,7 @@
     a.href = c.toDataURL("image/png"); a.download = `yarim-yarim-${revealRoom.id}.png`; a.click();
   };
   $("btn-share-result").onclick = async () => {
-    const url = location.origin + "/?r=" + revealRoom.id;
+    const url = location.origin + PAGE + "?r=" + revealRoom.id;
     try {
       const c = await composite(revealRoom);
       const blob = await new Promise((r) => c.toBlob(r, "image/png"));
@@ -380,9 +395,9 @@
   $("btn-random").onclick = async () => {
     $("random-msg").textContent = "";
     try {
-      const { id } = await api("/api/random?player=" + player);
+      const { id } = await api(BASE + "api/random?player=" + player);
       if (!id) { $("random-msg").textContent = "Şu an bekleyen resim yok. Sen bir tane başlat, başkası tamamlasın!"; return; }
-      history.pushState(null, "", "/?r=" + id);
+      go("pushState", PAGE + "?r=" + id);
       route();
     } catch (err) { $("random-msg").textContent = err.message; }
   };
@@ -391,13 +406,13 @@
   async function loadGallery() {
     const el = $("gallery");
     try {
-      const { items } = await api("/api/gallery");
+      const { items } = await api(BASE + "api/gallery");
       if (!items.length) { el.innerHTML = '<p class="hint">Henüz tamamlanan resim yok. İlk sen ol!</p>'; return; }
       el.innerHTML = "";
       for (const room of items) {
         const a = document.createElement("a");
-        a.href = "/?r=" + room.id;
-        a.onclick = (e) => { e.preventDefault(); history.pushState(null, "", a.href); showReveal(room, true); };
+        a.href = PAGE + "?r=" + room.id;
+        a.onclick = (e) => { e.preventDefault(); go("pushState", a.href); showReveal(room, true); };
         const c = await composite(room).catch(() => null);
         if (!c) continue;
         // Tüm küçük resimler aynı 16:9 çerçeveye sığdırılır (eski dikey resimler ortalanır)
@@ -411,7 +426,7 @@
         a.appendChild(label);
         el.appendChild(a);
       }
-    } catch (_) { el.innerHTML = '<p class="hint">Galeri yüklenemedi.</p>'; }
+    } catch (err) { el.innerHTML = ""; const p = document.createElement("p"); p.className = "hint"; p.textContent = err.message === OFFLINE ? "Galeri bu önizlemede kapalı." : "Galeri yüklenemedi."; el.appendChild(p); }
   }
 
   // Yönlendirme
@@ -423,7 +438,7 @@
       return;
     }
     try {
-      const room = await api("/api/rooms/" + encodeURIComponent(id));
+      const room = await api(BASE + "api/rooms/" + encodeURIComponent(id));
       if (room.status === "done") return showReveal(room, false);
       if (myRooms.has(room.id)) return showWait(room.id);
       if (room.layout !== "v") throw new Error("Bu oyun sitenin eski sürümünde başlatılmış, artık tamamlanamıyor. Yeni bir resim başlatabilirsin.");
@@ -435,7 +450,7 @@
   }
   document.querySelectorAll("[data-nav]").forEach((el) => el.addEventListener("click", (e) => {
     e.preventDefault();
-    history.pushState(null, "", el.dataset.nav === "gallery" ? "/#galeri" : "/");
+    go("pushState", el.dataset.nav === "gallery" ? PAGE + "#galeri" : PAGE);
     route();
   }));
   window.addEventListener("popstate", route);
