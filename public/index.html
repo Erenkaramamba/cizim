@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yarım Yarım: birlikte çiz</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <a href="/" class="logo" data-nav="home"><span class="logo-top">Yarım</span><span class="logo-bottom">Yarım</span></a>
+  <nav><a href="/" data-nav="home">Ana sayfa</a><a href="/#galeri" data-nav="gallery">Galeri</a></nav>
+</header>
+
+<main>
+  <!-- ANA SAYFA -->
+  <section id="view-home" class="view">
+    <div class="hero">
+      <h1>Sen sol yarıyı çiz,<br>bir başkası sağ yarıyı.</h1>
+      <p class="lead">Kimse diğerinin çizimini görmüyor. Sadece birleşme yerinde ince bir şerit kalıyor. İkiniz de bitirince resim açılıyor.</p>
+      <div class="hero-actions">
+        <button class="btn primary" id="btn-new">Yeni resim başlat</button>
+        <button class="btn" id="btn-random">Birinin resmini tamamla</button>
+      </div>
+      <p class="hint" id="random-msg"></p>
+    </div>
+
+    <ol class="steps">
+      <li><b>1.</b> Sana bir konu verilir, sol yarıyı çizersin.</li>
+      <li><b>2.</b> Linki bir arkadaşına atarsın ya da rastgele biri tamamlar.</li>
+      <li><b>3.</b> O, senin çiziminin sadece sağ kenarını görerek devam eder.</li>
+      <li><b>4.</b> Sonuç açılır. Genelde komik olur.</li>
+    </ol>
+
+    <div class="ad-slot" aria-hidden="true">Reklam alanı</div>
+
+    <h2 id="galeri">Son tamamlanan resimler</h2>
+    <div class="gallery" id="gallery"><p class="hint">Yükleniyor…</p></div>
+  </section>
+
+  <!-- ÇİZİM -->
+  <section id="view-draw" class="view" hidden>
+    <div class="draw-head">
+      <div>
+        <div class="role" id="draw-role">Üst yarı</div>
+        <div class="theme">Konu: <b id="draw-theme"></b></div>
+      </div>
+      <button class="btn small ghost" id="btn-reroll" title="Başka konu">Başka konu</button>
+    </div>
+    <p class="hint" id="draw-hint"></p>
+
+    <div class="paper" id="paper">
+      <img id="strip-above" class="strip" alt="Sol yarının sağ kenarı" hidden>
+      <canvas id="canvas" width="800" height="900"></canvas>
+      <div class="edge-guide" id="edge-guide">Bu kısım diğer oyuncuya gösterilecek</div>
+      <div class="brush-cursor" id="brush-cursor" hidden></div>
+    </div>
+
+    <div class="toolbar">
+      <div class="tools" role="group" aria-label="Araçlar">
+        <button class="tool" data-tool="brush" title="Fırça (B)">Fırça <kbd>B</kbd></button>
+        <button class="tool" data-tool="fill" title="Kova ile boya (G)">Kova <kbd>G</kbd></button>
+        <button class="tool" data-tool="eraser" title="Silgi (E)">Silgi <kbd>E</kbd></button>
+      </div>
+      <div class="size-wrap" title="Fırça boyutu ([ ve ] tuşları)">
+        <span class="size-preview" id="size-preview"><i></i></span>
+        <input type="range" id="size" min="2" max="60" value="8" aria-label="Fırça boyutu">
+        <span class="size-label" id="size-label">8</span>
+      </div>
+      <div class="tools">
+        <button class="tool" id="tool-undo" title="Geri al (Ctrl+Z)">Geri al</button>
+        <button class="tool" id="tool-redo" title="İleri al (Ctrl+Y)">İleri al</button>
+        <button class="tool" id="tool-clear" title="Temizle">Temizle</button>
+      </div>
+      <div class="colors" id="colors">
+        <label class="swatch custom" title="Özel renk"><input type="color" id="color-custom" value="#00b4d8" aria-label="Özel renk"></label>
+      </div>
+    </div>
+
+    <label class="check" id="public-wrap"><input type="checkbox" id="chk-public" checked> Rastgele bir yabancı da tamamlayabilsin ve sonuç galeride görünsün</label>
+
+    <div class="draw-actions">
+      <button class="btn primary" id="btn-submit">Bitirdim</button>
+    </div>
+    <p class="error" id="draw-error"></p>
+  </section>
+
+  <!-- BEKLEME -->
+  <section id="view-wait" class="view" hidden>
+    <h1>Sol yarı hazır!</h1>
+    <p class="lead">Bu linki bir arkadaşına gönder. Sağ yarıyı o çizecek. Senin çizimini görmeyecek, sadece sağ kenarındaki ince şeridi görecek.</p>
+    <div class="share-box">
+      <input id="share-link" readonly>
+      <button class="btn primary" id="btn-copy">Kopyala</button>
+      <button class="btn" id="btn-share" hidden>Paylaş</button>
+    </div>
+    <p class="hint" id="wait-public"></p>
+    <div class="waiting"><span class="dot"></span><span class="dot"></span><span class="dot"></span> Sağ yarı bekleniyor. Bu sayfa açık kalırsa sonuç kendiliğinden açılır.</div>
+    <div class="ad-slot" aria-hidden="true">Reklam alanı</div>
+  </section>
+
+  <!-- SONUÇ -->
+  <section id="view-reveal" class="view" hidden>
+    <div class="theme center">Konu: <b id="reveal-theme"></b></div>
+    <div class="reveal" id="reveal">
+      <img id="reveal-top" alt="Sol yarı">
+      <img id="reveal-bottom" alt="Sağ yarı">
+    </div>
+    <div class="reveal-actions">
+      <button class="btn primary" id="btn-download">İndir</button>
+      <button class="btn" id="btn-share-result">Paylaş</button>
+      <button class="btn" id="btn-again">Yeni resim başlat</button>
+      <button class="btn small ghost" id="btn-report">Uygunsuz içerik bildir</button>
+    </div>
+    <p class="hint center" id="reveal-msg"></p>
+    <div class="ad-slot" aria-hidden="true">Reklam alanı</div>
+  </section>
+
+  <!-- HATA -->
+  <section id="view-error" class="view" hidden>
+    <h1>Hay aksi</h1>
+    <p class="lead" id="error-text"></p>
+    <button class="btn primary" data-nav="home">Ana sayfaya dön</button>
+  </section>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
